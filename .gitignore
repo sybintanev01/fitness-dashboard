@@ -1,0 +1,6 @@
+﻿sync_dashboard.py
+history_cache.json
+dashboard.html
+*.py
+*.json
+*.bat

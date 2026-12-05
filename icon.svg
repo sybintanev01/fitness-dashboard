@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0f172a"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" fill="none" stroke="#38bdf8" stroke-width="14" stroke-opacity="0.35"/>
+  <path d="M96 310 L175 310 L215 190 L265 360 L315 150 L355 270 L416 270" fill="none" stroke="#38bdf8" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="315" cy="150" r="18" fill="#34d399"/>
+  <text x="256" y="438" font-family="system-ui, -apple-system, sans-serif" font-size="56" font-weight="800" fill="#f8fafc" text-anchor="middle" letter-spacing="3">TDEE</text>
+</svg>
