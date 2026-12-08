@@ -3,4 +3,6 @@ history_cache.json
 dashboard.html
 *.py
 *.json
+!manifest.json
 *.bat
+sync.log
