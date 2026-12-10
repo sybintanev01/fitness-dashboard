@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tdee-dashboard-20261210093210';
+const CACHE_NAME = 'tdee-dashboard-20261210094404';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {

@@ -147,7 +147,7 @@
 <div class="container">
   <div class="header-row">
     <div>
-      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 10.12.2026 09:32</span></h1>
+      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 10.12.2026 09:44</span></h1>
       <div class="sub">177 см / 34 г. | Динамичен <span class="tip" data-tip-title="TEF (Thermic Effect of Food)" data-tip="Термичен ефект на храната — енергията, която тялото изразходва за смилане и усвояване (25% от протеина, 8% от въглехидратите, 2% от мазнините).">TEF</span> по макроси | <span class="tip" data-tip-title="7-дневна пълзяща средна" data-tip="Изглажда дневните колебания от вода, сол и гликоген, показвайки реалния тренд на теглото.">7-дневни пълзящи средни</span> | Цел: 75.0 кг</div>
     </div>
     <div class="controls">
@@ -304,6 +304,7 @@
           <th><span class="tip" data-tip-title="BMR (Basal Metabolic Rate)" data-tip="Базален метаболизъм — калориите в пълен покой (Mifflin-St Jeor).">BMR</span></th>
           <th><span class="tip" data-tip-title="NEAT (Non-Exercise Activity Thermogenesis)" data-tip="Енергоразход от ежедневните крачки извън тренировките.">NEAT</span></th>
           <th><span class="tip" data-tip-title="Спорт (нетни калории)" data-tip="Активни калории от тренировки и мачове след корекция с коефициентите.">Спорт</span></th>
+          <th><span class="tip" data-tip-title="TEF (Thermic Effect of Food)" data-tip="Термичен ефект на храната — енергията за смилане и усвояване (25% протеин, 8% въглехидрати, 2% мазнини).">TEF</span></th>
           <th><span class="tip" data-tip-title="Макронутриенти (г)" data-tip="Протеин / Въглехидрати / Мазнини в грамове.">П/В/М (г)</span></th>
         </tr>
       </thead>
@@ -778,7 +779,7 @@ function autoFitCoefficients() {
 
 function exportTableCSV() {
   if (!lastRenderedTableRows.length) return;
-  const headers = ['Дата', 'Кантар (кг)', 'Час теглене', 'Теория (кг)', 'Активности', 'Крачки', 'RHR', 'Max HR', 'Сън (ч)', 'Прием (kcal)', 'TDEE (kcal)', 'Баланс (kcal)', 'BMR', 'NEAT', 'Спорт', 'Протеин (г)', 'Въглехидрати (г)', 'Мазнини (г)'];
+  const headers = ['Дата', 'Кантар (кг)', 'Час теглене', 'Теория (кг)', 'Активности', 'Крачки', 'RHR', 'Max HR', 'Сън (ч)', 'Прием (kcal)', 'TDEE (kcal)', 'Баланс (kcal)', 'BMR', 'NEAT', 'Спорт', 'TEF', 'Протеин (г)', 'Въглехидрати (г)', 'Мазнини (г)'];
   const csvLines = [headers.join(';')];
 
   lastRenderedTableRows.forEach(r => {
@@ -798,6 +799,7 @@ function exportTableCSV() {
       r.adj_bmr,
       r.adj_neat,
       r.workout_net,
+      r.adj_tef,
       Math.round(r.protein),
       Math.round(r.carbs),
       Math.round(r.fat)
@@ -966,6 +968,7 @@ function renderDailyTable() {
         <td>${r.adj_bmr}</td>
         <td>${r.adj_neat}</td>
         <td>${r.workout_net}</td>
+        <td>${r.adj_tef}</td>
         <td style="white-space:nowrap">${macrosStr}</td>
       </tr>
     `;
