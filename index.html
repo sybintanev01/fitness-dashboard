@@ -147,7 +147,7 @@
 <div class="container">
   <div class="header-row">
     <div>
-      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 21.12.2026 22:19</span></h1>
+      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 21.12.2026 22:21</span></h1>
       <div class="sub">177 см / 34 г. | Динамичен <span class="tip" data-tip-title="TEF (Thermic Effect of Food)" data-tip="Термичен ефект на храната — енергията, която тялото изразходва за смилане и усвояване (25% от протеина, 8% от въглехидратите, 2% от мазнините).">TEF</span> по макроси | <span class="tip" data-tip-title="7-дневна пълзяща средна" data-tip="Изглажда дневните колебания от вода, сол и гликоген, показвайки реалния тренд на теглото.">7-дневни пълзящи средни</span> | Цел: 75.0 кг</div>
     </div>
     <div class="controls">
@@ -175,12 +175,12 @@
       </div>
       <div class="slider-group">
         <span class="slider-label tip" data-tip-title="Метаболитна адаптация (BMR + NEAT)" data-tip="Коригира базовия метаболизъм (BMR) и ежедневните крачки (NEAT). Полезно при метаболитна адаптация по време на калориен дефицит.">BMR+NEAT:</span>
-        <input type="range" id="metabAdjSlider" min="-15" max="15" step="1" value="0" oninput="onSliderChange()">
+        <input type="range" id="metabAdjSlider" min="-20" max="20" step="1" value="0" oninput="onSliderChange()">
         <span class="slider-val" id="metabAdjVal">0%</span>
       </div>
       <div class="slider-group">
-        <span class="slider-label tip" data-tip-title="Автоматичен модел за спорт" data-tip="Нетните калории от активности се изчисляват директно по Keytel (avg HR, време, тегло) минус BMR + механична работа за денивелация + корекция по дишане/мин за силови тренировки.">Модел спорт:</span>
-        <span class="slider-val" style="color:#34d399;min-width:auto">Keytel + Денив. + Дишане</span>
+        <span class="slider-label tip" data-tip-title="Автоматичен модел за спорт" data-tip="Фитнес: реалистичен MET модел (MET 3.8, нетно 2.8). Футбол (вратар): 0.55×Keytel. Ходене/колоездене/кардио: чист Keytel + денивелация.">Модел спорт:</span>
+        <span class="slider-val" style="color:#34d399;min-width:auto">MET (Фитнес) / 0.55×Keytel (Футбол) / Keytel</span>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -482,6 +482,29 @@ function calcActivityNetKcal(a, r) {
   const rhr = r.rhr || 46;
   const bmrPerMin = (r.bmr || 1750) / 1440.0;
 
+  // 1. ФИТНЕС (Силова тренировка): реалистичен MET модел (MET = 3.8 -> net 2.8)
+  // Избягва надписването от пулса при почивки и напъни
+  if (a.cat === 'strength') {
+    if (a.duration_min && a.duration_min > 0) {
+      const netMet = 2.8; // 3.8 общо - 1.0 база (покой)
+      const netKcal = netMet * weight * (a.duration_min / 60.0);
+      return { kcal: netKcal, mode: 'met_strength' };
+    }
+    return { kcal: (a.net_garmin || 0) * 0.48, mode: 'fallback_strength' };
+  }
+
+  // 2. ФУТБОЛ (Вратар / интервална игра): Keytel * 0.55
+  // Коригира високия пулс от адреналин и експлозивни спирания/тръгвания
+  if (a.cat === 'football') {
+    if (a.duration_min && a.duration_min > 0 && a.avg_hr && a.avg_hr > 0) {
+      const grossPerMin = (-55.0969 + 0.6309 * a.avg_hr + 0.1988 * weight + 0.2017 * USER_AGE) / 4.184;
+      const rawNet = Math.max(0, (grossPerMin - bmrPerMin) * a.duration_min);
+      return { kcal: rawNet * 0.55, mode: 'keytel_football' };
+    }
+    return { kcal: (a.net_garmin || 0) * 0.55, mode: 'fallback_football' };
+  }
+
+  // 3. ХОДЕНЕ / КОЛОЕЗДЕНЕ / КАРДИО: чист Keytel + денивелация
   if (a.duration_min && a.duration_min > 0 && a.avg_hr && a.avg_hr > 0) {
     const grossPerMin = (-55.0969 + 0.6309 * a.avg_hr + 0.1988 * weight + 0.2017 * USER_AGE) / 4.184;
     let netKcal = Math.max(0, (grossPerMin - bmrPerMin) * a.duration_min);
@@ -492,12 +515,10 @@ function calcActivityNetKcal(a, r) {
     if (a.elevation_loss && a.elevation_loss > 0) {
       netKcal += a.elevation_loss * weight * 0.0003;
     }
-    if (a.cat === 'strength' && a.avg_resp_rate && a.avg_resp_rate > 16) {
-      netKcal *= 1 + Math.min(0.25, (a.avg_resp_rate - 16) * 0.02);
-    }
-    return { kcal: netKcal, mode: 'model' };
+    return { kcal: netKcal, mode: 'keytel_cardio' };
   }
 
+  // Резервен вариант за стари кеширани записи без duration_min / avg_hr
   if (a.avg_hr && a.avg_hr > rhr) {
     const hrr = (a.avg_hr - rhr) / (USER_MAX_HR - rhr);
     const hrrFactor = 0.85 + Math.max(0, Math.min(0.30, hrr * 0.45));
@@ -740,7 +761,7 @@ function autoFitCoefficients() {
     return { adjIn, baseMetab: r.bmr + r.neat, tef, workoutNet };
   });
 
-  for (let mPct = -15; mPct <= 15; mPct += 1) {
+  for (let mPct = -20; mPct <= 20; mPct += 1) {
     const mMult = 1 + (mPct / 100.0);
     let totalBal = 0;
     for (let i = 0; i < pre.length; i++) {
