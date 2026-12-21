@@ -74,7 +74,18 @@
   #dailyTable th { position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); }
   td:first-child, th:first-child { text-align: left; }
   #yesterdayTable td:nth-child(3), #yesterdayTable th:nth-child(3),
-  #dailyTable td:nth-child(4), #dailyTable th:nth-child(4) { text-align: left; max-width: 240px; }
+  #dailyTable td:nth-child(4), #dailyTable th:nth-child(4) { text-align: left; min-width: 230px; max-width: 310px; }
+  .act-list { display: flex; flex-direction: column; gap: 4px; }
+  .act-item { background: rgba(15, 23, 42, 0.55); border: 1px solid #334155; border-left: 3px solid #64748b; border-radius: 6px; padding: 4px 7px; font-size: 11.5px; line-height: 1.3; }
+  .act-item.cat-strength { border-left-color: #38bdf8; }
+  .act-item.cat-football { border-left-color: #34d399; }
+  .act-item.cat-cycling { border-left-color: #fbbf24; }
+  .act-item.cat-walking { border-left-color: #a78bfa; }
+  .act-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .act-name { font-weight: 600; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .act-kcal { font-weight: 700; color: #fbbf24; white-space: nowrap; font-size: 11px; }
+  .act-meta { color: #94a3b8; font-size: 10.5px; margin-top: 1px; white-space: nowrap; }
+  .act-rest { color: #64748b; font-style: italic; font-size: 11.5px; }
   tr:hover { background: #263349; }
   tr.row-invalid { opacity: 0.55; }
 
@@ -147,7 +158,7 @@
 <div class="container">
   <div class="header-row">
     <div>
-      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 21.12.2026 22:30</span></h1>
+      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 21.12.2026 23:46</span></h1>
       <div class="sub">177 см / 34 г. | Динамичен <span class="tip" data-tip-title="TEF (Thermic Effect of Food)" data-tip="Термичен ефект на храната — енергията, която тялото изразходва за смилане и усвояване (25% от протеина, 8% от въглехидратите, 2% от мазнините).">TEF</span> по макроси | <span class="tip" data-tip-title="7-дневна пълзяща средна" data-tip="Изглажда дневните колебания от вода, сол и гликоген, показвайки реалния тренд на теглото.">7-дневни пълзящи средни</span> | Цел: 75.0 кг</div>
     </div>
     <div class="controls">
@@ -537,6 +548,7 @@ function computeDayMetrics(r, params) {
   let hasStrength = false;
   let hasFootball = false;
   const wLabels = [];
+  const wHtmlItems = [];
 
   (r.raw_activities || []).forEach(a => {
     if (a.cat === 'strength') hasStrength = true;
@@ -544,15 +556,22 @@ function computeDayMetrics(r, params) {
     const res = calcActivityNetKcal(a, r);
     workoutNet += res.kcal;
     const details = [];
-    if (a.duration_min) details.push(`${Math.round(a.duration_min)}м`);
-    if (a.avg_hr) details.push(`avg ${a.avg_hr}`);
-    if (a.max_hr) details.push(`max ${a.max_hr}`);
-    if (a.avg_resp_rate) details.push(`${a.avg_resp_rate} вд/м`);
-    if (a.elevation_gain) details.push(`+${Math.round(a.elevation_gain)}м`);
+    const metaParts = [];
+    if (a.duration_min) { details.push(`${Math.round(a.duration_min)}м`); metaParts.push(`${Math.round(a.duration_min)}м`); }
+    if (a.avg_hr) { details.push(`avg ${a.avg_hr}`); metaParts.push(`avg ${a.avg_hr}`); }
+    if (a.max_hr) { details.push(`max ${a.max_hr}`); metaParts.push(`max ${a.max_hr}`); }
+    if (a.avg_resp_rate) { details.push(`${a.avg_resp_rate} вд/м`); metaParts.push(`${a.avg_resp_rate} вд/м`); }
+    if (a.elevation_gain) { details.push(`+${Math.round(a.elevation_gain)}м`); metaParts.push(`+${Math.round(a.elevation_gain)}м`); }
     wLabels.push(`${a.label} (${Math.round(res.kcal)} kcal${details.length ? ', ' + details.join(', ') : ''})`);
+    const catCls = ['strength', 'football', 'cycling', 'walking'].includes(a.cat) ? `cat-${a.cat}` : '';
+    const metaHtml = metaParts.length ? `<div class="act-meta">${metaParts.join(' · ')}</div>` : '';
+    wHtmlItems.push(`<div class="act-item ${catCls}"><div class="act-head"><span class="act-name">${a.label}</span><span class="act-kcal">${Math.round(res.kcal)} kcal</span></div>${metaHtml}</div>`);
   });
 
   const workoutsText = wLabels.length > 0 ? wLabels.join(', ') : 'Почивен ден';
+  const workoutsHtml = wHtmlItems.length > 0
+    ? `<div class="act-list">${wHtmlItems.join('')}</div>`
+    : `<span class="act-rest">Почивен ден</span>`;
 
   const adjIntake = r.intake > 0 ? Math.round(r.intake * params.intakeMult) : 0;
   let adjTef = 180.0;
@@ -586,6 +605,7 @@ function computeDayMetrics(r, params) {
     has_football: hasFootball,
     is_rest: (r.raw_activities || []).length === 0,
     workouts_text: workoutsText,
+    workouts_html: workoutsHtml,
     workout_net: Math.round(workoutNet),
     adj_bmr: adjBmr,
     adj_neat: adjNeat,
@@ -911,7 +931,7 @@ function renderYesterdayTable(params) {
     <tr>
       <td style="white-space:nowrap"><b>${y.date_html}</b></td>
       <td style="white-space:nowrap">${formatWeightCell(y)}</td>
-      <td>${y.workouts_text}</td>
+      <td>${y.workouts_html}</td>
       <td>${y.steps.toLocaleString('bg-BG')}</td>
       <td style="white-space:nowrap">${rhrStr}/${maxHrStr}/${sleepStr}</td>
       <td>${intakeHtml}</td>
@@ -962,7 +982,7 @@ function renderDailyTable() {
         <td style="white-space:nowrap">${r.date_html}</td>
         <td style="white-space:nowrap">${formatWeightCell(r)}</td>
         <td style="color:#fbbf24;white-space:nowrap">${r.theoretical_weight.toFixed(2)} кг</td>
-        <td>${r.workouts_text}</td>
+        <td>${r.workouts_html}</td>
         <td>${r.steps.toLocaleString('bg-BG')}</td>
         <td style="white-space:nowrap">${rhrStr}/${maxHrStr}/${sleepStr}</td>
         <td class="${r.is_valid ? '' : 'muted'}">${intakeHtml}</td>
