@@ -159,7 +159,7 @@
 <div class="container">
   <div class="header-row">
     <div>
-      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 22.12.2026 14:14</span></h1>
+      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 22.12.2026 14:18</span></h1>
       <div class="sub">177 см / 34 г. | Динамичен <span class="tip" data-tip-title="TEF (Thermic Effect of Food)" data-tip="Термичен ефект на храната — енергията, която тялото изразходва за смилане и усвояване (25% от протеина, 8% от въглехидратите, 2% от мазнините).">TEF</span> по макроси | <span class="tip" data-tip-title="7-дневна пълзяща средна" data-tip="Изглажда дневните колебания от вода, сол и гликоген, показвайки реалния тренд на теглото.">7-дневни пълзящи средни</span> | Цел: 75.0 кг</div>
     </div>
     <div class="controls">
@@ -191,8 +191,19 @@
         <span class="slider-val" id="metabAdjVal">0%</span>
       </div>
       <div class="slider-group">
-        <span class="slider-label tip" data-tip-title="Автоматичен модел за спорт" data-tip="Фитнес: реалистичен MET модел (MET 3.8, нетно 2.8). Футбол (вратар): 0.55×Keytel. Ходене/колоездене/кардио: чист Keytel + денивелация.">Модел спорт:</span>
-        <span class="slider-val" style="color:#34d399;min-width:auto">MET (Фитнес) / 0.55×Keytel (Футбол) / Keytel</span>
+        <span class="slider-label tip" data-tip-title="Коефициент за Фитнес" data-tip="Умножава нетните калории на Garmin за силови тренировки.">Фитнес:</span>
+        <input type="range" id="strengthSlider" min="0.2" max="1.5" step="0.05" value="0.60" oninput="onSliderChange()">
+        <span class="slider-val" id="strengthVal">0.60x</span>
+      </div>
+      <div class="slider-group">
+        <span class="slider-label tip" data-tip-title="Коефициент за Футбол" data-tip="Умножава нетните калории на Garmin за футболни мачове.">Футбол:</span>
+        <input type="range" id="footballSlider" min="0.2" max="1.5" step="0.05" value="0.65" oninput="onSliderChange()">
+        <span class="slider-val" id="footballVal">0.65x</span>
+      </div>
+      <div class="slider-group">
+        <span class="slider-label tip" data-tip-title="Коефициент за Ходене/Колоездене/Кардио" data-tip="Умножава нетните калории на Garmin за всички останали активности.">Кардио:</span>
+        <input type="range" id="cardioSlider" min="0.2" max="1.5" step="0.05" value="1.00" oninput="onSliderChange()">
+        <span class="slider-val" id="cardioVal">1.00x</span>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -331,7 +342,7 @@ const TARGET_W = 75.0;
 const USER_AGE = 34;
 const USER_MAX_HR = 200;
 const BG_DAYS = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-const STORAGE_KEY = 'tdee_dashboard_sliders_v2';
+const STORAGE_KEY = 'tdee_dashboard_sliders_v3';
 
 let currentDays = 30;
 let filterPartial = true;
@@ -354,6 +365,9 @@ function loadSavedSliders() {
     const saved = JSON.parse(raw);
     if (saved.intakePct !== undefined) document.getElementById('intakeAdjSlider').value = saved.intakePct;
     if (saved.metabPct !== undefined) document.getElementById('metabAdjSlider').value = saved.metabPct;
+    if (saved.strengthMult !== undefined) document.getElementById('strengthSlider').value = saved.strengthMult;
+    if (saved.footballMult !== undefined) document.getElementById('footballSlider').value = saved.footballMult;
+    if (saved.cardioMult !== undefined) document.getElementById('cardioSlider').value = saved.cardioMult;
   } catch (e) {}
 }
 
@@ -362,7 +376,10 @@ function saveSlidersToStorage() {
     const p = getSliderParams();
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       intakePct: p.intakePct,
-      metabPct: p.metabPct
+      metabPct: p.metabPct,
+      strengthMult: p.strengthMult,
+      footballMult: p.footballMult,
+      cardioMult: p.cardioMult
     }));
   } catch (e) {}
 }
@@ -431,11 +448,17 @@ function saveSlidersToStorage() {
 function getSliderParams() {
   const intakePct = parseInt(document.getElementById('intakeAdjSlider').value, 10) || 0;
   const metabPct = parseInt(document.getElementById('metabAdjSlider').value, 10) || 0;
+  const strengthMult = parseFloat(document.getElementById('strengthSlider').value) || 0.60;
+  const footballMult = parseFloat(document.getElementById('footballSlider').value) || 0.65;
+  const cardioMult = parseFloat(document.getElementById('cardioSlider').value) || 1.00;
   return {
     intakePct,
     metabPct,
     intakeMult: 1 + (intakePct / 100.0),
     metabMult: 1 + (metabPct / 100.0),
+    strengthMult,
+    footballMult,
+    cardioMult,
     threshold: filterPartial ? MIN_KCAL : 1
   };
 }
@@ -491,55 +514,15 @@ function formatShortBgDate(isoStr) {
   return `${d}.${m}`;
 }
 
-function calcActivityNetKcal(a, r) {
-  const weight = r.weight || 80.0;
-  const rhr = r.rhr || 46;
-  const bmrPerMin = (r.bmr || 1750) / 1440.0;
-
-  // 1. ФИТНЕС (Силова тренировка): реалистичен MET модел (MET = 3.8 -> net 2.8)
-  // Избягва надписването от пулса при почивки и напъни
+function calcActivityNetKcal(a, r, params) {
+  const gNet = Number(a.net_garmin || 0);
   if (a.cat === 'strength') {
-    if (a.duration_min && a.duration_min > 0) {
-      const netMet = 2.8; // 3.8 общо - 1.0 база (покой)
-      const netKcal = netMet * weight * (a.duration_min / 60.0);
-      return { kcal: netKcal, mode: 'met_strength' };
-    }
-    return { kcal: (a.net_garmin || 0) * 0.48, mode: 'fallback_strength' };
+    return { kcal: gNet * params.strengthMult, mode: 'slider_strength' };
   }
-
-  // 2. ФУТБОЛ (Вратар / интервална игра): Keytel * 0.55
-  // Коригира високия пулс от адреналин и експлозивни спирания/тръгвания
   if (a.cat === 'football') {
-    if (a.duration_min && a.duration_min > 0 && a.avg_hr && a.avg_hr > 0) {
-      const grossPerMin = (-55.0969 + 0.6309 * a.avg_hr + 0.1988 * weight + 0.2017 * USER_AGE) / 4.184;
-      const rawNet = Math.max(0, (grossPerMin - bmrPerMin) * a.duration_min);
-      return { kcal: rawNet * 0.55, mode: 'keytel_football' };
-    }
-    return { kcal: (a.net_garmin || 0) * 0.55, mode: 'fallback_football' };
+    return { kcal: gNet * params.footballMult, mode: 'slider_football' };
   }
-
-  // 3. ХОДЕНЕ / КОЛОЕЗДЕНЕ / КАРДИО: чист Keytel + денивелация
-  if (a.duration_min && a.duration_min > 0 && a.avg_hr && a.avg_hr > 0) {
-    const grossPerMin = (-55.0969 + 0.6309 * a.avg_hr + 0.1988 * weight + 0.2017 * USER_AGE) / 4.184;
-    let netKcal = Math.max(0, (grossPerMin - bmrPerMin) * a.duration_min);
-
-    if (a.elevation_gain && a.elevation_gain > 0) {
-      netKcal += a.elevation_gain * weight * 0.0014;
-    }
-    if (a.elevation_loss && a.elevation_loss > 0) {
-      netKcal += a.elevation_loss * weight * 0.0003;
-    }
-    return { kcal: netKcal, mode: 'keytel_cardio' };
-  }
-
-  // Резервен вариант за стари кеширани записи без duration_min / avg_hr
-  if (a.avg_hr && a.avg_hr > rhr) {
-    const hrr = (a.avg_hr - rhr) / (USER_MAX_HR - rhr);
-    const hrrFactor = 0.85 + Math.max(0, Math.min(0.30, hrr * 0.45));
-    return { kcal: (a.net_garmin || 0) * hrrFactor, mode: 'hrr_fallback' };
-  }
-
-  return { kcal: a.net_garmin || 0, mode: 'raw_fallback' };
+  return { kcal: gNet * params.cardioMult, mode: 'slider_cardio' };
 }
 
 function computeDayMetrics(r, params) {
@@ -557,7 +540,7 @@ function computeDayMetrics(r, params) {
   (r.raw_activities || []).forEach(a => {
     if (a.cat === 'strength') hasStrength = true;
     else if (a.cat === 'football') hasFootball = true;
-    const res = calcActivityNetKcal(a, r);
+    const res = calcActivityNetKcal(a, r, params);
     const gNet = Number(a.net_garmin || 0);
     workoutNet += res.kcal;
     garminNet += gNet;
@@ -654,6 +637,9 @@ function syncSliderLabels() {
   const p = getSliderParams();
   document.getElementById('intakeAdjVal').textContent = p.intakePct === 0 ? '0%' : `+${p.intakePct}%`;
   document.getElementById('metabAdjVal').textContent = p.metabPct === 0 ? '0%' : `${p.metabPct > 0 ? '+' : ''}${p.metabPct}%`;
+  document.getElementById('strengthVal').textContent = `${p.strengthMult.toFixed(2)}x`;
+  document.getElementById('footballVal').textContent = `${p.footballMult.toFixed(2)}x`;
+  document.getElementById('cardioVal').textContent = `${p.cardioMult.toFixed(2)}x`;
 }
 
 function onSliderChange() {
@@ -666,6 +652,9 @@ function onSliderChange() {
 function resetSliders() {
   document.getElementById('intakeAdjSlider').value = 0;
   document.getElementById('metabAdjSlider').value = 0;
+  document.getElementById('strengthSlider').value = 0.60;
+  document.getElementById('footballSlider').value = 0.65;
+  document.getElementById('cardioSlider').value = 1.00;
   onSliderChange();
 }
 
@@ -784,7 +773,7 @@ function autoFitCoefficients() {
     }
     let workoutNet = 0;
     (r.raw_activities || []).forEach(a => {
-      workoutNet += calcActivityNetKcal(a, r).kcal;
+      workoutNet += calcActivityNetKcal(a, r, p).kcal;
     });
     return { adjIn, baseMetab: r.bmr + r.neat, tef, workoutNet };
   });
