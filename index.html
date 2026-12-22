@@ -159,14 +159,13 @@
 <div class="container">
   <div class="header-row">
     <div>
-      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 22.12.2026 14:40</span></h1>
+      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 22.12.2026 14:44</span></h1>
       <div class="sub">177 см / 34 г. | Динамичен <span class="tip" data-tip-title="TEF (Thermic Effect of Food)" data-tip="Термичен ефект на храната — енергията, която тялото изразходва за смилане и усвояване (25% от протеина, 8% от въглехидратите, 2% от мазнините).">TEF</span> по макроси | <span class="tip" data-tip-title="7-дневна пълзяща средна" data-tip="Изглажда дневните колебания от вода, сол и гликоген, показвайки реалния тренд на теглото.">7-дневни пълзящи средни</span> | Цел: 75.0 кг</div>
     </div>
     <div class="controls">
       <div id="goalProgressPill" class="goal-pill">Цел 75.0 кг: зареждане...</div>
       <button id="todayToggleBtn" class="toggle-btn" onclick="toggleExcludeToday()">Днешният ден: ИЗКЛ</button>
-      <button id="fallbackToggleBtn" class="toggle-btn" onclick="toggleFallbackIntake()">Нелогнати (&lt;1300): 3000 kcal</button>
-      <button id="filterToggleBtn" class="toggle-btn off" onclick="togglePartialFilter()">Филтър ≥ 1300 kcal: ИЗКЛ</button>
+      <button id="unloggedModeBtn" class="toggle-btn" onclick="cycleUnloggedMode()">Нелогнати (&lt;1300): 3000 kcal</button>
       <div class="range-btns">
         <button class="range-btn" onclick="setRange(14, this)">14 д.</button>
         <button class="range-btn active" onclick="setRange(30, this)">30 д.</button>
@@ -347,8 +346,7 @@ const BG_DAYS = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
 const STORAGE_KEY = 'tdee_dashboard_sliders_v3';
 
 let currentDays = 30;
-let filterPartial = false;
-let useFallbackIntake = true;
+let unloggedMode = 'fallback'; // 'fallback' | 'exclude' | 'raw'
 let excludeToday = true;
 let morningOnly = false;
 let theoMode = 'cum';
@@ -462,7 +460,7 @@ function getSliderParams() {
     strengthMult,
     footballMult,
     cardioMult,
-    threshold: filterPartial ? MIN_KCAL : 1
+    threshold: unloggedMode === 'exclude' ? MIN_KCAL : 1
   };
 }
 
@@ -532,7 +530,7 @@ function computeDayMetrics(r, params) {
   const fmt = formatDateWithDow(r);
   const skipForToday = excludeToday && r.is_today;
   const isUnloggedDay = !skipForToday && (r.intake < MIN_KCAL);
-  const rawOrFallbackIntake = (isUnloggedDay && useFallbackIntake) ? FALLBACK_INTAKE : r.intake;
+  const rawOrFallbackIntake = (isUnloggedDay && unloggedMode === 'fallback') ? FALLBACK_INTAKE : r.intake;
   const isValid = !skipForToday && (rawOrFallbackIntake >= params.threshold);
 
   let workoutNet = 0;
@@ -596,7 +594,7 @@ function computeDayMetrics(r, params) {
     is_weekend: fmt.is_weekend,
     skip_today: skipForToday,
     is_valid: isValid,
-    is_fallback_intake: (isUnloggedDay && useFallbackIntake),
+    is_fallback_intake: (isUnloggedDay && unloggedMode === 'fallback'),
     has_strength: hasStrength,
     has_football: hasFootball,
     is_rest: (r.raw_activities || []).length === 0,
@@ -672,19 +670,21 @@ function toggleExcludeToday() {
   renderDashboard();
 }
 
-function toggleFallbackIntake() {
-  useFallbackIntake = !useFallbackIntake;
-  const btn = document.getElementById('fallbackToggleBtn');
-  btn.textContent = `Нелогнати (<${MIN_KCAL}): ${useFallbackIntake ? FALLBACK_INTAKE + ' kcal' : 'ИЗКЛ'}`;
-  btn.classList.toggle('off', !useFallbackIntake);
-  renderDashboard();
-}
-
-function togglePartialFilter() {
-  filterPartial = !filterPartial;
-  const btn = document.getElementById('filterToggleBtn');
-  btn.textContent = `Филтър ≥ ${MIN_KCAL} kcal: ${filterPartial ? 'ВКЛ' : 'ИЗКЛ'}`;
-  btn.classList.toggle('off', !filterPartial);
+function cycleUnloggedMode() {
+  const btn = document.getElementById('unloggedModeBtn');
+  if (unloggedMode === 'fallback') {
+    unloggedMode = 'exclude';
+    btn.textContent = `Нелогнати (<${MIN_KCAL}): Изключи`;
+    btn.classList.remove('off');
+  } else if (unloggedMode === 'exclude') {
+    unloggedMode = 'raw';
+    btn.textContent = `Нелогнати (<${MIN_KCAL}): Реални`;
+    btn.classList.add('off');
+  } else {
+    unloggedMode = 'fallback';
+    btn.textContent = `Нелогнати (<${MIN_KCAL}): ${FALLBACK_INTAKE} kcal`;
+    btn.classList.remove('off');
+  }
   renderDashboard();
 }
 
@@ -1195,9 +1195,11 @@ function renderDashboard() {
     diffStr = `${diff >= 0 ? '+' : ''}${diff.toFixed(2)} кг`;
   }
 
-  const filterNote = filterPartial
+  const filterNote = unloggedMode === 'exclude'
     ? `${validDays.length} валидни дни (изкл. ${skippedDays} непълни)`
-    : `${validDays.length} дни (без филтър)`;
+    : (unloggedMode === 'fallback'
+        ? `${validDays.length} дни (нелогнатите са ${FALLBACK_INTAKE} kcal)`
+        : `${validDays.length} дни (реални стойности)`);
 
   document.getElementById('kpiCards').innerHTML = `
     <div class="card">
