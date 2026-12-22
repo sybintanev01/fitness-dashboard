@@ -167,7 +167,7 @@
 <div class="container">
   <div class="header-row">
     <div>
-      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 22.12.2026 14:58</span></h1>
+      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 22.12.2026 15:05</span></h1>
       <div class="sub">177 см / 34 г. | Динамичен <span class="tip" data-tip-title="TEF (Thermic Effect of Food)" data-tip="Термичен ефект на храната — енергията, която тялото изразходва за смилане и усвояване (25% от протеина, 8% от въглехидратите, 2% от мазнините).">TEF</span> по макроси | <span class="tip" data-tip-title="7-дневна пълзяща средна" data-tip="Изглажда дневните колебания от вода, сол и гликоген, показвайки реалния тренд на теглото.">7-дневни пълзящи средни</span> | Цел: 75.0 кг</div>
     </div>
     <div class="controls">
@@ -1173,7 +1173,7 @@ function renderWeeklyTable(params) {
         <td class="${w.wBalTot < 0 ? 'deficit' : 'surplus'}">${w.validCount > 0 ? (w.wBalTot >= 0 ? '+' : '') + w.wBalTot + ' kcal' : '-'}${w.validCount < 7 ? ` <span class="warn tip" data-tip-title="Непълна седмица" data-tip="Само ${w.validCount} от 7 дни са валидни.">⚠</span>` : ''}</td>
         <td><b>${w.avgW !== null ? w.avgW.toFixed(2) + ' кг' : '-'}</b></td>
         <td>${deltaHtml}</td>
-        <td>${w.validCount > 0 ? w.wProt + ' г' : '-'}</td>
+        <td>${w.validCount > 0 ? `${w.wProt} г <span class="muted">(${w.avgW > 0 ? (w.wProt / w.avgW).toFixed(2) : '-'} г/кг)</span>` : '-'}</td>
       </tr>
     `;
   }).join('');
