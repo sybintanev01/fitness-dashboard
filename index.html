@@ -84,6 +84,7 @@
   .act-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .act-name { font-weight: 600; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .act-kcal { font-weight: 700; color: #fbbf24; white-space: nowrap; font-size: 11px; }
+  .act-garmin { color: #64748b; font-size: 10px; font-weight: 500; margin-left: 4px; }
   .act-meta { color: #94a3b8; font-size: 10.5px; margin-top: 1px; white-space: nowrap; }
   .act-rest { color: #64748b; font-style: italic; font-size: 11.5px; }
   tr:hover { background: #263349; }
@@ -158,7 +159,7 @@
 <div class="container">
   <div class="header-row">
     <div>
-      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 22.12.2026 13:30</span></h1>
+      <h1>Garmin + MyFitnessPal — Реален Разход и Баланс <span class="sync-badge">Синхр: 22.12.2026 14:14</span></h1>
       <div class="sub">177 см / 34 г. | Динамичен <span class="tip" data-tip-title="TEF (Thermic Effect of Food)" data-tip="Термичен ефект на храната — енергията, която тялото изразходва за смилане и усвояване (25% от протеина, 8% от въглехидратите, 2% от мазнините).">TEF</span> по макроси | <span class="tip" data-tip-title="7-дневна пълзяща средна" data-tip="Изглажда дневните колебания от вода, сол и гликоген, показвайки реалния тренд на теглото.">7-дневни пълзящи средни</span> | Цел: 75.0 кг</div>
     </div>
     <div class="controls">
@@ -239,6 +240,7 @@
           <th>Дата</th>
           <th><span class="tip" data-tip-title="Кантар" data-tip="Измерено тегло на Garmin кантара (☀ утринно до 11:30, ⚡ след тренировка). В скоби е последното известно тегло, ако няма измерване.">Кантар</span></th>
           <th>Активности (изчислени)</th>
+          <th><span class="tip" data-tip-title="Garmin (нетни kcal)" data-tip="Сбор на нетните активни калории според Garmin (без BMR) за всички активности през деня.">Garmin</span></th>
           <th>Крачки</th>
           <th><span class="tip" data-tip-title="Възстановяване" data-tip="RHR (пулс в покой) / Макс пулс на тренировка / Продължителност на съня.">RHR/Max/Сън</span></th>
           <th>Прием</th>
@@ -296,6 +298,7 @@
           <th><span class="tip" data-tip-title="Кантар" data-tip="Измерено тегло (☀ утринно, ⚡ след тренировка). В скоби е последното известно тегло.">Кантар</span></th>
           <th><span class="tip" data-tip-title="Теоретично тегло" data-tip="Изчислено тегло от началното тегло плюс натрупания калориен баланс (7700 kcal = 1 кг).">Теория</span></th>
           <th>Активности (изчислени)</th>
+          <th><span class="tip" data-tip-title="Garmin (нетни kcal)" data-tip="Сбор на нетните активни калории според Garmin (без BMR) за всички активности през деня.">Garmin</span></th>
           <th>Крачки</th>
           <th><span class="tip" data-tip-title="Възстановяване" data-tip="RHR (пулс в покой) / Макс пулс на тренировка / Часове сън.">RHR/Max/Сън</span></th>
           <th>Прием</th>
@@ -545,6 +548,7 @@ function computeDayMetrics(r, params) {
   const isValid = !skipForToday && (r.intake >= params.threshold);
 
   let workoutNet = 0;
+  let garminNet = 0;
   let hasStrength = false;
   let hasFootball = false;
   const wLabels = [];
@@ -554,7 +558,9 @@ function computeDayMetrics(r, params) {
     if (a.cat === 'strength') hasStrength = true;
     else if (a.cat === 'football') hasFootball = true;
     const res = calcActivityNetKcal(a, r);
+    const gNet = Number(a.net_garmin || 0);
     workoutNet += res.kcal;
+    garminNet += gNet;
     const details = [];
     const metaParts = [];
     if (a.duration_min) { details.push(`${Math.round(a.duration_min)}м`); metaParts.push(`${Math.round(a.duration_min)}м`); }
@@ -565,7 +571,8 @@ function computeDayMetrics(r, params) {
     wLabels.push(`${a.label} (${Math.round(res.kcal)} kcal${details.length ? ', ' + details.join(', ') : ''})`);
     const catCls = ['strength', 'football', 'cycling', 'walking'].includes(a.cat) ? `cat-${a.cat}` : '';
     const metaHtml = metaParts.length ? `<div class="act-meta">${metaParts.join(' · ')}</div>` : '';
-    wHtmlItems.push(`<div class="act-item ${catCls}"><div class="act-head"><span class="act-name">${a.label}</span><span class="act-kcal">${Math.round(res.kcal)} kcal</span></div>${metaHtml}</div>`);
+    const gTag = gNet > 0 ? `<span class="act-garmin tip" data-tip-title="Нетни калории по Garmin" data-tip="Изчислените от Garmin активни калории (без BMR) за тази активност.">(G: ${Math.round(gNet)})</span>` : '';
+    wHtmlItems.push(`<div class="act-item ${catCls}"><div class="act-head"><span class="act-name">${a.label}</span><span class="act-kcal">${Math.round(res.kcal)} kcal${gTag}</span></div>${metaHtml}</div>`);
   });
 
   const workoutsText = wLabels.length > 0 ? wLabels.join(', ') : 'Почивен ден';
@@ -607,6 +614,7 @@ function computeDayMetrics(r, params) {
     workouts_text: workoutsText,
     workouts_html: workoutsHtml,
     workout_net: Math.round(workoutNet),
+    garmin_net: Math.round(garminNet),
     adj_bmr: adjBmr,
     adj_neat: adjNeat,
     adj_tef: Math.round(adjTef),
@@ -802,7 +810,7 @@ function autoFitCoefficients() {
 
 function exportTableCSV() {
   if (!lastRenderedTableRows.length) return;
-  const headers = ['Дата', 'Кантар (кг)', 'Час теглене', 'Теория (кг)', 'Активности', 'Крачки', 'RHR', 'Max HR', 'Сън (ч)', 'Прием (kcal)', 'TDEE (kcal)', 'Баланс (kcal)', 'BMR', 'NEAT', 'Спорт', 'TEF', 'Протеин (г)', 'Въглехидрати (г)', 'Мазнини (г)'];
+  const headers = ['Дата', 'Кантар (кг)', 'Час теглене', 'Теория (кг)', 'Активности', 'Garmin (нетни kcal)', 'Крачки', 'RHR', 'Max HR', 'Сън (ч)', 'Прием (kcal)', 'TDEE (kcal)', 'Баланс (kcal)', 'BMR', 'NEAT', 'Спорт', 'TEF', 'Протеин (г)', 'Въглехидрати (г)', 'Мазнини (г)'];
   const csvLines = [headers.join(';')];
 
   lastRenderedTableRows.forEach(r => {
@@ -812,6 +820,7 @@ function exportTableCSV() {
       r.weight_time || '',
       r.theoretical_weight.toFixed(2).replace('.', ','),
       `"${r.workouts_text.replace(/"/g, '""')}"`,
+      r.garmin_net,
       r.steps,
       r.rhr !== null ? r.rhr : '',
       r.max_hr !== null ? r.max_hr : '',
@@ -902,7 +911,7 @@ function renderYesterdayTable(params) {
   const rawYest = nonToday.length > 0 ? nonToday[nonToday.length - 1] : ALL_DATA[ALL_DATA.length - 1];
   const tbody = document.getElementById('yesterdayTableBody');
   if (!rawYest) {
-    tbody.innerHTML = '<tr><td colspan="14" class="muted" style="text-align:center">Няма налични данни за предходния ден.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="15" class="muted" style="text-align:center">Няма налични данни за предходния ден.</td></tr>';
     return;
   }
 
@@ -932,6 +941,7 @@ function renderYesterdayTable(params) {
       <td style="white-space:nowrap"><b>${y.date_html}</b></td>
       <td style="white-space:nowrap">${formatWeightCell(y)}</td>
       <td>${y.workouts_html}</td>
+      <td class="muted">${y.garmin_net > 0 ? y.garmin_net + ' kcal' : '-'}</td>
       <td>${y.steps.toLocaleString('bg-BG')}</td>
       <td style="white-space:nowrap">${rhrStr}/${maxHrStr}/${sleepStr}</td>
       <td>${intakeHtml}</td>
@@ -983,6 +993,7 @@ function renderDailyTable() {
         <td style="white-space:nowrap">${formatWeightCell(r)}</td>
         <td style="color:#fbbf24;white-space:nowrap">${r.theoretical_weight.toFixed(2)} кг</td>
         <td>${r.workouts_html}</td>
+        <td class="muted">${r.garmin_net > 0 ? r.garmin_net : '-'}</td>
         <td>${r.steps.toLocaleString('bg-BG')}</td>
         <td style="white-space:nowrap">${rhrStr}/${maxHrStr}/${sleepStr}</td>
         <td class="${r.is_valid ? '' : 'muted'}">${intakeHtml}</td>
